@@ -1,4 +1,4 @@
-# Petal Planner
+# Daily Bloom
 
 A mobile-first healthy lifestyle tracker: water, food journal, weekly workouts and personal habits in one small pink planner. Built as a web app (Vite + React + TypeScript) with all data stored locally in the browser.
 

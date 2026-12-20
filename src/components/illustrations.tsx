@@ -76,9 +76,9 @@ export function Sprout({ size = 56 }: { size?: number }) {
   );
 }
 
-export function Petal({ size = 28 }: { size?: number }) {
+export function BloomMark({ size = 28 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 28 28" role="img" aria-label="Petal">
+    <svg width={size} height={size} viewBox="0 0 28 28" role="img" aria-label="Daily Bloom">
       <circle cx="14" cy="14" r="13" fill="var(--rose-soft)" />
       <path d="M14 5 C18 9 18 15 14 19 C10 15 10 9 14 5 Z" fill="var(--berry)" />
       <path d="M8 11 C13 11 16 15 16 20 C11 20 8 16 8 11 Z" fill="var(--rose)" opacity="0.9" />

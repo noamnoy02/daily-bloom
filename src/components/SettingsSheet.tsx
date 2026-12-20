@@ -67,7 +67,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
 
   async function exportData() {
     const json = JSON.stringify(data, null, 2);
-    const filename = `petal-backup-${toISODate(Date.now())}.json`;
+    const filename = `daily-bloom-backup-${toISODate(Date.now())}.json`;
     // Inside the Claude artifact viewer, plain downloads are blocked; use its downloads capability instead.
     const claude = (window as unknown as { claude?: { use?: (name: string) => Promise<unknown> } }).claude;
     if (claude?.use) {
@@ -231,7 +231,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
           )}
         </div>
         <p className="tiny muted">
-          This web version can only schedule reminders while a tab with Petal is open. When notifications are allowed they appear as system banners; otherwise they show inside the app.
+          This web version can only schedule reminders while a tab with Daily Bloom is open. When notifications are allowed they appear as system banners; otherwise they show inside the app.
           {!notificationSupport() ? ' This browser does not support notifications.' : ''}
         </p>
       </div>
@@ -296,7 +296,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
         )}
       </div>
       <p className="tiny faint" style={{ textAlign: 'center' }}>
-        Petal · a little pink planner
+        Daily Bloom · a little pink planner
       </p>
     </Sheet>
   );

@@ -2,8 +2,8 @@ import { get, set, del, createStore } from 'idb-keyval';
 import type { AppData } from './types';
 import { emptyData } from './types';
 
-const DATA_KEY = 'petal-data';
-const LS_KEY = 'petal-data';
+const DATA_KEY = 'bloom-data';
+const LS_KEY = 'bloom-data';
 
 let dataStore: ReturnType<typeof createStore> | null = null;
 let photoStore: ReturnType<typeof createStore> | null = null;
@@ -11,8 +11,8 @@ let photoStore: ReturnType<typeof createStore> | null = null;
 function stores() {
   if (!dataStore) {
     try {
-      dataStore = createStore('petal-db', 'data');
-      photoStore = createStore('petal-photos', 'photos');
+      dataStore = createStore('bloom-db', 'data');
+      photoStore = createStore('bloom-photos', 'photos');
     } catch {
       dataStore = null;
       photoStore = null;

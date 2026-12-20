@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Droplets, UtensilsCrossed, Dumbbell, Sparkles } from 'lucide-react';
 import { useStore } from '../lib/store';
 import type { Area } from '../lib/types';
-import { Petal } from '../components/illustrations';
+import { BloomMark } from '../components/illustrations';
 import { Stepper } from '../components/ui';
 
 const AREAS: { key: Area; label: string; hint: string; icon: JSX.Element }[] = [
@@ -35,8 +35,8 @@ export function Onboarding() {
     <div className="app">
       <div className="onboard">
         <div className="row" style={{ gap: 8 }}>
-          <Petal size={32} />
-          <span className="eyebrow">Petal</span>
+          <BloomMark size={32} />
+          <span className="eyebrow">Daily Bloom</span>
         </div>
         {step === 1 ? (
           <>

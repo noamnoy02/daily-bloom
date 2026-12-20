@@ -55,7 +55,7 @@ export function scheduledForDay(data: AppData, day: ISODate): DueReminder[] {
         at,
         kind: 'workout',
         title: s.reminderMinBefore === 0 ? `${s.name} starts now` : `${s.name} in ${s.reminderMinBefore} min`,
-        body: 'Open Petal to view the plan or mark it done.',
+        body: 'Open Daily Bloom to view the plan or mark it done.',
       });
     }
   }
@@ -67,7 +67,7 @@ export function scheduledForDay(data: AppData, day: ISODate): DueReminder[] {
         at: combine(day, h.reminderTime),
         kind: 'habit',
         title: `${h.icon ? h.icon + ' ' : ''}${h.name}`,
-        body: 'A small step for today. Open Petal to check it off.',
+        body: 'A small step for today. Open Daily Bloom to check it off.',
       });
     }
   }

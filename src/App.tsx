@@ -8,7 +8,7 @@ import { WeekScreen } from './screens/Week';
 import { HabitsScreen } from './screens/Habits';
 import { Onboarding } from './screens/Onboarding';
 import { Toasts } from './components/ui';
-import { Petal } from './components/illustrations';
+import { BloomMark } from './components/illustrations';
 import { MealSheet, FoodHistorySheet } from './components/FoodSheets';
 import { WaterCustomSheet, WaterHistorySheet } from './components/WaterSheets';
 import { ScheduleSheet, LogWorkoutSheet, SessionSheet, PlansSheet, PlanSheet, WeekGoalSheet } from './components/WorkoutSheets';
@@ -132,7 +132,7 @@ export default function App() {
   if (!hydrated) {
     return (
       <div className="splash">
-        <Petal size={40} />
+        <BloomMark size={40} />
       </div>
     );
   }
