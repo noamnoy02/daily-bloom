@@ -19,23 +19,39 @@ Other scripts:
 | `npm run build` | Type-check and build a single `dist/index.html` you can host anywhere |
 | `node scripts/make-artifact.mjs` | Turns the build into `dist/artifact.html` for publishing as a Claude artifact |
 
-## What is in the MVP
+**Live app:** https://noamnoy02.github.io/daily-bloom/ (open it on your phone and choose Add to Home Screen to install it).
 
-- **First launch**: pick the areas for your home screen; water goal and weekly workout goal are asked only for the areas you chose. Setup can be skipped and changed later in Settings.
-- **Today**: date, the next scheduled workout with View / Mark done, then only the trackers you enabled. One tap adds 250 or 500 mL of water, with Undo.
-- **Food journal**: meal with description and/or photo, quick labels, editable date and time, history by day, edit and delete. Photos are shrunk and stored locally in IndexedDB.
-- **Water**: custom daily goal in mL, quick-add, custom amount with time, undo, per-drink history, reminders with interval and start/end time that pause once the day's goal is reached.
-- **Workouts**: saved plans in your own words (line breaks kept, optional link), scheduling with optional time and reminder, logging completed workouts, per-week goals that preserve previous weeks, skip and reschedule.
-- **Habits**: specific days or flexible "N times a week", optional icon, optional quantity, optional reminder, pause, archive (history kept), delete, editable suggestions.
-- **My Week**: seven-day strip with details per day, workouts against goal, upcoming sessions, water days reached, days with meals, habit progress. First day of the week is configurable.
-- **Data**: everything persists between sessions in IndexedDB (falls back to localStorage). Backup as JSON file or copied text. Delete all data with confirmation.
+## What it does
+
+- **Today**: the next thing on your calendar with View / Mark done, today's plan from your own and Google events, water counted in glasses (250 mL) and bottles (500 mL) with Undo, habits with tap-and-hold counters, the food journal with calorie and protein totals, workouts, and medals for the week.
+- **My Week**: a Calendar view (hour grid with workouts, your events and synced Google events; tap an empty slot to add) and an Overview (seven-day strip with each day's details), plus workout goal, upcoming sessions, water days, meal days and habit progress.
+- **Quick add**: type "pilates every mon wed 8am", "dentist Tue 4pm", "mom's birthday dec 20" or "team call tomorrow 12:30-13:00". Workouts are detected and repeating ones become individual sessions for the next 8 weeks, so each can be marked done.
+- **Habits**: specific days or N times a week, optional counter (for example 15 min of reading, hold + to count faster), "quit or cut back" habits that count clean days ("4 days sugar-free, next medal at 7"), streaks, pause, archive, reminders.
+- **Goals**: top goals per year grouped by life area, optionally linked to a habit to show its weekly progress and streak, and a life wheel you rate 0 to 10.
+- **Medals**: Hydrated, On the move, Food journal, Habit hero and Steady, calculated only from what you logged, plus clean-day milestones.
+- **Food**: search common foods instantly (approximate values) or packaged foods and barcodes in Open Food Facts, set grams, and see totals against optional calorie and protein goals.
+- **Big screens**: a sidebar and multi-column dashboard on tablets and laptops.
+- **Data**: stored on your device (IndexedDB). Backup download, restore from backup, delete all. The phone's back button closes the open sheet. Works offline once installed.
+
+## Google Calendar sync (read only)
+
+Daily Bloom reads events from 30 days back to 90 days ahead and never writes to Google. It needs a free Google OAuth client ID, which you create once:
+
+1. Create a project in Google Cloud Console and enable the Google Calendar API.
+2. On the OAuth consent screen choose External and add your Gmail as a test user.
+3. Create an OAuth client ID of type Web application with `https://noamnoy02.github.io` as an authorized JavaScript origin.
+4. Paste the client ID in Settings, Calendars, and tap Connect and sync. Tap Sync now whenever you want fresh events.
+
+Samsung Calendar events show up when they are saved to your Google account. Samsung-only calendars have no web access.
 
 ## Reminder modes and integrations (tested status)
 
-- **In-app reminders ("While the app is open")**: implemented and tested in a desktop Chromium preview at phone width. The scheduler checks every 20 seconds while a tab with the app is open, fires each slot once, and recomputes the schedule from the current settings, so changing or disabling a reminder cancels the old slots.
-- **System notifications**: the app uses the browser Notification API when permission is granted and asks for permission when you turn on your first reminder. Settings shows the real permission state. In the test environment permission was denied, so the system-banner path was not exercised; the in-app fallback was.
-- **Background or push notifications while the app is closed**: not available in this web build. Web browsers do not offer reliable scheduled delivery without a server, so this is left for a native or server-backed release.
-- **Samsung Health / Health Connect**: not available in the web build and not shown as connected. Settings explains this. No sample health readings are displayed anywhere.
+- **In-app reminders ("While the app is open")**: tested in a Chromium preview at phone width.
+- **System notifications**: used when permission is granted; the permission state is shown in Settings. The test browser had permission denied, so only the in-app fallback was exercised.
+- **Reminders while the app is closed**: not available in this web build.
+- **Google Calendar**: event conversion, display on the calendar and Today, calendar selection and disconnect were tested with sample events. The live Google sign-in was not tested, because it needs your own client ID and Google account.
+- **Open Food Facts**: search and barcode lookup were tested live from the browser.
+- **Samsung Health / Health Connect**: not available on the web and not shown as connected.
 
 ## Project layout
 

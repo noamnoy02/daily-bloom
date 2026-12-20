@@ -2,6 +2,10 @@ import { create } from 'zustand';
 import type {
   AppData,
   Area,
+  CalEvent,
+  Goal,
+  GoogleSync,
+  LifeArea,
   Habit,
   HabitFrequency,
   ISODate,
@@ -17,7 +21,7 @@ import { todayISO, toISODate } from './dates';
 import { pruneFired } from './reminders';
 import { pushSheetEntry, popSheetEntries } from './backNav';
 
-export type Tab = 'today' | 'week' | 'habits';
+export type Tab = 'today' | 'week' | 'habits' | 'goals';
 
 export type Sheet =
   | { kind: 'meal'; mealId?: string; initialAt?: number }
@@ -37,7 +41,12 @@ export type Sheet =
   | { kind: 'habit-amount'; habitId: string; date: ISODate }
   | { kind: 'week-goal'; weekStart: ISODate }
   | { kind: 'settings' }
-  | { kind: 'day'; date: ISODate };
+  | { kind: 'day'; date: ISODate }
+  | { kind: 'quick-add'; date?: ISODate; start?: string }
+  | { kind: 'event'; eventId?: string; googleId?: string; date?: ISODate }
+  | { kind: 'goal'; goalId?: string; year: number; suggestion?: { title: string; area: LifeArea } }
+  | { kind: 'wheel'; year: number; area: LifeArea }
+  | { kind: 'medals' };
 
 export interface Toast {
   id: string;
@@ -97,6 +106,23 @@ interface State {
   deleteHabit: (id: string) => void;
   logHabit: (habitId: string, date: ISODate, amount?: number) => void;
   unlogHabit: (habitId: string, date: ISODate) => void;
+
+  setHabitAmount: (habitId: string, date: ISODate, amount: number) => void;
+  slipHabit: (habitId: string, date: ISODate) => void;
+  unslipHabit: (habitId: string, date: ISODate) => void;
+
+  // calendar
+  upsertEvent: (e: Omit<CalEvent, 'id' | 'createdAt'> & { id?: string }) => string;
+  deleteEvent: (id: string) => void;
+  addSessions: (list: Omit<WorkoutSession, 'id' | 'createdAt'>[]) => string[];
+  deleteSessions: (ids: string[]) => void;
+  setGoogle: (patch: Partial<GoogleSync>) => void;
+
+  // goals
+  upsertGoal: (g: Omit<Goal, 'id' | 'createdAt'> & { id?: string }) => string;
+  deleteGoal: (id: string) => void;
+  toggleGoal: (id: string) => void;
+  setWheel: (year: number, area: LifeArea, value: number) => void;
 
   // reminders
   markFired: (keys: string[]) => void;
@@ -268,6 +294,69 @@ export const useStore = create<State>((set, get) => {
       }),
     unlogHabit: (habitId, date) =>
       update((d) => ({ ...d, habitLogs: d.habitLogs.filter((l) => !(l.habitId === habitId && l.date === date)) })),
+
+    setHabitAmount: (habitId, date, amount) =>
+      update((d) => {
+        const rest = d.habitLogs.filter((l) => !(l.habitId === habitId && l.date === date));
+        if (amount <= 0) return { ...d, habitLogs: rest };
+        const existing = d.habitLogs.find((l) => l.habitId === habitId && l.date === date);
+        return { ...d, habitLogs: [...rest, { id: existing?.id || uid(), habitId, date, amount, at: Date.now() }] };
+      }),
+    slipHabit: (habitId, date) =>
+      update((d) => ({
+        ...d,
+        habits: d.habits.map((h) =>
+          h.id === habitId ? { ...h, slips: [...new Set([...(h.slips || []), date])].sort() } : h,
+        ),
+      })),
+    unslipHabit: (habitId, date) =>
+      update((d) => ({
+        ...d,
+        habits: d.habits.map((h) => (h.id === habitId ? { ...h, slips: (h.slips || []).filter((x) => x !== date) } : h)),
+      })),
+
+    upsertEvent: (e) => {
+      const id = e.id || uid();
+      update((d) => {
+        const existing = d.events.find((x) => x.id === id);
+        const next: CalEvent = { ...e, id, createdAt: existing?.createdAt || Date.now() };
+        return { ...d, events: existing ? d.events.map((x) => (x.id === id ? next : x)) : [...d.events, next] };
+      });
+      return id;
+    },
+    deleteEvent: (id) => update((d) => ({ ...d, events: d.events.filter((e) => e.id !== id) })),
+    addSessions: (list) => {
+      const now = Date.now();
+      const withIds = list.map((s, i) => ({ ...s, id: uid(), createdAt: now + i }));
+      update((d) => ({ ...d, sessions: [...d.sessions, ...withIds] }));
+      return withIds.map((s) => s.id);
+    },
+    deleteSessions: (ids) => {
+      const set = new Set(ids);
+      update((d) => ({ ...d, sessions: d.sessions.filter((s) => !set.has(s.id)) }));
+    },
+    setGoogle: (patch) => update((d) => ({ ...d, google: { ...d.google, ...patch } })),
+
+    upsertGoal: (g) => {
+      const id = g.id || uid();
+      update((d) => {
+        const existing = d.goals.find((x) => x.id === id);
+        const next: Goal = { ...g, id, createdAt: existing?.createdAt || Date.now() };
+        return { ...d, goals: existing ? d.goals.map((x) => (x.id === id ? next : x)) : [...d.goals, next] };
+      });
+      return id;
+    },
+    deleteGoal: (id) => update((d) => ({ ...d, goals: d.goals.filter((g) => g.id !== id) })),
+    toggleGoal: (id) =>
+      update((d) => ({
+        ...d,
+        goals: d.goals.map((g) => (g.id === id ? { ...g, done: !g.done, doneAt: g.done ? undefined : Date.now() } : g)),
+      })),
+    setWheel: (year, area, value) =>
+      update((d) => ({
+        ...d,
+        lifeWheel: { ...d.lifeWheel, [year]: { ...(d.lifeWheel[year] || {}), [area]: Math.max(0, Math.min(10, value)) } },
+      })),
 
     markFired: (keys) =>
       update((d) => {

@@ -1,5 +1,5 @@
-import type { AppData, Habit, HabitLog, ISODate, MealEntry, WaterEntry, WorkoutSession } from './types';
-import { addDays, startOfWeek, toISODate, weekDays, weekday } from './dates';
+import type { AppData, CalEvent, ExternalEvent, Habit, HabitLog, HHMM, ISODate, MealEntry, WaterEntry, WorkoutSession } from './types';
+import { addDays, diffDays, startOfWeek, toISODate, weekDays, weekday } from './dates';
 
 // ---------- water ----------
 export function waterEntriesForDay(data: AppData, day: ISODate): WaterEntry[] {
@@ -95,12 +95,31 @@ export function habitLogOn(data: AppData, habitId: string, day: ISODate): HabitL
   return data.habitLogs.find((l) => l.habitId === habitId && l.date === day);
 }
 
+/** A day counts as done when it was checked off, or for counter habits once the target amount is reached. */
 export function habitDoneOn(data: AppData, habitId: string, day: ISODate): boolean {
-  return !!habitLogOn(data, habitId, day);
+  const log = habitLogOn(data, habitId, day);
+  if (!log) return false;
+  const habit = data.habits.find((h) => h.id === habitId);
+  if (habit?.quantity && log.amount !== undefined) return log.amount >= habit.quantity.target;
+  return true;
 }
 
-export function habitWeekProgress(data: AppData, habit: Habit, weekStart: ISODate): { done: number; target: number } {
-  const done = habitLogsForWeek(data, habit.id, weekStart).length;
+/** Clean days inside a week for an 'avoid' habit, counting only days up to `today`. */
+function avoidWeekProgress(habit: Habit, weekStart: ISODate, today: ISODate): { done: number; target: number } {
+  const start = habit.startDate || toISODate(habit.createdAt);
+  const slips = new Set(habit.slips || []);
+  const days = weekDays(weekStart).filter((d) => d <= today && d >= start);
+  return { done: days.filter((d) => !slips.has(d)).length, target: days.length };
+}
+
+export function habitWeekProgress(
+  data: AppData,
+  habit: Habit,
+  weekStart: ISODate,
+  today: ISODate = toISODate(Date.now()),
+): { done: number; target: number } {
+  if (habit.kind === 'avoid') return avoidWeekProgress(habit, weekStart, today);
+  const done = habitLogsForWeek(data, habit.id, weekStart).filter((l) => habitDoneOn(data, habit.id, l.date)).length;
   const target = habit.frequency.type === 'weekly' ? habit.frequency.timesPerWeek : habit.frequency.days.length;
   return { done, target };
 }
@@ -133,7 +152,7 @@ export function weekSummary(data: AppData, weekStart: ISODate, today: ISODate): 
   const upcoming = sessionsForWeek(data, weekStart).filter((s) => s.status === 'scheduled' && s.date >= today);
   const habits = data.habits
     .filter((h) => h.status === 'active' || habitLogsForWeek(data, h.id, weekStart).length > 0)
-    .map((habit) => ({ habit, ...habitWeekProgress(data, habit, weekStart) }));
+    .map((habit) => ({ habit, ...habitWeekProgress(data, habit, weekStart, today) }));
   return {
     weekStart,
     days,
@@ -157,3 +176,93 @@ export function hasAnyActivity(data: AppData, day: ISODate): boolean {
 }
 
 export { addDays };
+
+
+// ---------- calendar ----------
+export interface AgendaItem {
+  id: string;
+  kind: 'workout' | 'event' | 'google';
+  refId: string;
+  title: string;
+  date: ISODate;
+  start?: HHMM;
+  end?: HHMM;
+  status?: WorkoutSession['status'];
+  color?: string;
+  calendarName?: string;
+}
+
+/** Does a (possibly repeating) local event happen on `day`? */
+export function eventOccursOn(ev: CalEvent, day: ISODate): boolean {
+  if (day < ev.date) return false;
+  if (!ev.repeatDays?.length) return ev.date === day;
+  if (ev.repeatUntil && day > ev.repeatUntil) return false;
+  return ev.repeatDays.includes(weekday(day));
+}
+
+export function eventsOn(data: AppData, day: ISODate): CalEvent[] {
+  return data.events.filter((e) => eventOccursOn(e, day));
+}
+
+export function googleEventsOn(data: AppData, day: ISODate): ExternalEvent[] {
+  const selected = new Set(data.google.calendars.filter((c) => c.selected).map((c) => c.id));
+  return data.google.events.filter((e) => e.date === day && (selected.size === 0 || selected.has(e.calendarId)));
+}
+
+const byTime = (a: AgendaItem, b: AgendaItem) =>
+  (a.start || '99').localeCompare(b.start || '99') || a.title.localeCompare(b.title);
+
+/** Everything on the calendar for a day: workouts, your own events and synced Google events. */
+export function agendaFor(data: AppData, day: ISODate): AgendaItem[] {
+  const items: AgendaItem[] = [];
+  if (data.settings.enabled.workouts) {
+    for (const s of sessionsForDay(data, day)) {
+      const end =
+        s.time && s.durationMin
+          ? minutesToHHMM(hhmmMinutes(s.time) + s.durationMin)
+          : s.time
+            ? minutesToHHMM(hhmmMinutes(s.time) + 60)
+            : undefined;
+      items.push({ id: `w:${s.id}`, kind: 'workout', refId: s.id, title: s.name, date: day, start: s.time, end, status: s.status });
+    }
+  }
+  for (const e of eventsOn(data, day)) {
+    items.push({ id: `e:${e.id}:${day}`, kind: 'event', refId: e.id, title: e.title, date: day, start: e.start, end: e.end });
+  }
+  for (const g of googleEventsOn(data, day)) {
+    items.push({
+      id: `g:${g.id}`,
+      kind: 'google',
+      refId: g.id,
+      title: g.title,
+      date: day,
+      start: g.allDay ? undefined : g.start,
+      end: g.allDay ? undefined : g.end,
+      color: g.color,
+      calendarName: g.calendarName,
+    });
+  }
+  return items.sort(byTime);
+}
+
+export function hhmmMinutes(t: HHMM): number {
+  const [h, m] = t.split(':').map(Number);
+  return h * 60 + (m || 0);
+}
+
+export function minutesToHHMM(min: number): HHMM {
+  const m = Math.max(0, Math.min(24 * 60 - 1, Math.round(min)));
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+/** The next thing on today's calendar that has not started yet, or a still-open scheduled workout. */
+export function nextUpToday(data: AppData, today: ISODate, nowHHMM: HHMM): AgendaItem | null {
+  const items = agendaFor(data, today).filter((i) => (i.kind === 'workout' ? i.status === 'scheduled' : true));
+  const timed = items.filter((i) => i.start && i.start >= nowHHMM);
+  if (timed.length) return timed[0];
+  return items.find((i) => i.kind === 'workout') || null;
+}
+
+export function daysBetween(a: ISODate, b: ISODate): number {
+  return diffDays(a, b);
+}

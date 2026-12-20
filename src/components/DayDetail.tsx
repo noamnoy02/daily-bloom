@@ -2,7 +2,7 @@ import { Check, SkipForward, Clock, Droplets } from 'lucide-react';
 import { useStore } from '../lib/store';
 import type { ISODate, WorkoutSession } from '../lib/types';
 import { combine, formatTimeHHMM, toHHMM, formatLongDate, relativeDay } from '../lib/dates';
-import { habitsDueOn, mealsForDay, sessionsForDay, waterEntriesForDay, waterTotalForDay } from '../lib/selectors';
+import { agendaFor, habitsDueOn, mealsForDay, sessionsForDay, waterEntriesForDay, waterTotalForDay } from '../lib/selectors';
 import { MealRow } from './FoodSheets';
 import { HabitRow } from './HabitRow';
 import { Sheet } from './ui';
@@ -53,12 +53,35 @@ export function DayDetail({ date }: { date: ISODate }) {
   const water = waterTotalForDay(data, date);
   const drinks = waterEntriesForDay(data, date).length;
   const habits = habitsDueOn(data, date);
-  const nothing = sessions.length === 0 && meals.length === 0 && drinks === 0 && habits.length === 0;
+  const calendar = agendaFor(data, date).filter((i) => i.kind !== 'workout');
+  const nothing = sessions.length === 0 && meals.length === 0 && drinks === 0 && habits.length === 0 && calendar.length === 0;
 
   return (
     <div className="stack">
       {nothing ? (
         <p className="muted small">{future ? 'Nothing planned yet.' : 'Nothing recorded on this day.'}</p>
+      ) : null}
+      {calendar.length > 0 ? (
+        <section className="stack-sm">
+          <span className="eyebrow">Calendar</span>
+          <div>
+            {calendar.map((i) => (
+              <button
+                key={i.id}
+                className="entry"
+                onClick={() =>
+                  openSheet(i.kind === 'google' ? { kind: 'event', googleId: i.refId, date } : { kind: 'event', eventId: i.refId, date })
+                }
+              >
+                <span className="entry-time">{i.start ? formatTimeHHMM(i.start) : 'All day'}</span>
+                <span className="grow ellipsis" style={{ fontWeight: 600 }}>
+                  {i.title}
+                </span>
+                {i.kind === 'google' ? <span className="agenda-tag k-google" style={i.color ? { ['--gc' as string]: i.color } : undefined}>{i.calendarName || 'Google'}</span> : null}
+              </button>
+            ))}
+          </div>
+        </section>
       ) : null}
       {en.workouts && sessions.length > 0 ? (
         <section className="stack-sm">

@@ -7,6 +7,7 @@ import { WEEKDAY_LONG, formatTime, relativeDay, toISODate } from '../lib/dates';
 import { nextWaterReminder } from '../lib/reminders';
 import { notificationSupport, permissionState, requestPermission, type PermissionState } from '../lib/notify';
 import { storageMode, parseBackup, type BackupSummary } from '../lib/persist';
+import { CalendarSettings } from './CalendarSettings';
 import type { AppData } from '../lib/types';
 import { useNow, useToday } from '../lib/hooks';
 
@@ -273,6 +274,43 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
           </div>
         ) : null}
       </div>
+
+      <CalendarSettings />
+
+      {st.enabled.food ? (
+        <div className="card">
+          <h3>Food goals</h3>
+          <p className="small muted">Optional. Totals on Today only count meals where you added foods or calories.</p>
+          <div className="input-row">
+            <div className="field">
+              <label htmlFor="set-kcal">Calories a day</label>
+              <input
+                id="set-kcal"
+                className="input"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                placeholder="No goal"
+                defaultValue={st.kcalGoal || ''}
+                onBlur={(e) => updateSettings({ kcalGoal: parseInt(e.target.value, 10) > 0 ? parseInt(e.target.value, 10) : undefined })}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="set-protein">Protein a day (g)</label>
+              <input
+                id="set-protein"
+                className="input"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                placeholder="No goal"
+                defaultValue={st.proteinGoal || ''}
+                onBlur={(e) => updateSettings({ proteinGoal: parseInt(e.target.value, 10) > 0 ? parseInt(e.target.value, 10) : undefined })}
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <div className="card">
         <h3>Samsung Health</h3>

@@ -1,4 +1,5 @@
-import { ChevronLeft, ChevronRight, Pencil, CalendarPlus, Plus, NotebookPen } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronLeft, ChevronRight, Pencil, CalendarPlus, Plus, NotebookPen, LayoutList, CalendarRange } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { addDays, formatMonthDay, relativeDay, startOfWeek, todayISO, weekday, WEEKDAY_LETTER, formatLongDate } from '../lib/dates';
 import { hasAnyActivity, waterGoalReached, weekSummary, mealsForDay, sessionsForDay } from '../lib/selectors';
@@ -6,6 +7,16 @@ import { useNow } from '../lib/hooks';
 import { Notebook } from '../components/illustrations';
 import { DayDetail, SessionRow } from '../components/DayDetail';
 import { Bar, Dots } from '../components/ui';
+import { WeekGrid } from '../components/WeekGrid';
+
+const VIEW_KEY = 'daily-bloom:week-view';
+function readView(): 'overview' | 'calendar' {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'overview' ? 'overview' : 'calendar';
+  } catch {
+    return 'calendar';
+  }
+}
 
 export function WeekScreen() {
   const data = useStore((s) => s.data);
@@ -25,9 +36,18 @@ export function WeekScreen() {
   const isThisWeek = weekStart === thisWeekStart;
   const weekLabel = isThisWeek ? 'This week' : weekStart === addDays(thisWeekStart, 7) ? 'Next week' : weekStart === addDays(thisWeekStart, -7) ? 'Last week' : 'Week';
   const selected = sum.days.includes(selectedDay) ? selectedDay : isThisWeek ? today : weekStart;
+  const [view, setViewState] = useState<'overview' | 'calendar'>(readView);
+  const setView = (v: 'overview' | 'calendar') => {
+    setViewState(v);
+    try {
+      localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      /* not saved; fine */
+    }
+  };
 
   return (
-    <div className="screen">
+    <div className="screen week-screen">
       <header className="screen-head">
         <div>
           <span className="eyebrow">{weekLabel}</span>
@@ -39,7 +59,16 @@ export function WeekScreen() {
         <Notebook size={60} />
       </header>
 
-      <div className="card" style={{ gap: 10 }}>
+      <div className="segmented" role="tablist" aria-label="Week view">
+        <button role="tab" aria-selected={view === 'calendar'} onClick={() => setView('calendar')}>
+          <CalendarRange size={16} /> Calendar
+        </button>
+        <button role="tab" aria-selected={view === 'overview'} onClick={() => setView('overview')}>
+          <LayoutList size={16} /> Overview
+        </button>
+      </div>
+
+      <div className="card week-main" style={{ gap: 10 }}>
         <div className="row-between">
           <button className="icon-btn icon-btn-plain" aria-label="Previous week" onClick={() => setWeekCursor(addDays(weekStart, -7))}>
             <ChevronLeft size={22} />
@@ -55,12 +84,24 @@ export function WeekScreen() {
               Back to this week
             </button>
           ) : (
-            <span className="small muted">Tap a day to see its details</span>
+            <span className="small muted">{view === 'calendar' ? `${formatMonthDay(weekStart)} to ${formatMonthDay(weekEnd)}` : 'Tap a day to see its details'}</span>
           )}
           <button className="icon-btn icon-btn-plain" aria-label="Next week" onClick={() => setWeekCursor(addDays(weekStart, 7))}>
             <ChevronRight size={22} />
           </button>
         </div>
+        {view === 'calendar' ? (
+          <>
+            <WeekGrid days={sum.days} today={today} now={now} />
+            <div className="row-between">
+              <span className="tiny muted">Tap an empty slot to add something at that time.</span>
+              <button className="btn btn-primary btn-sm" onClick={() => openSheet({ kind: 'quick-add', date: weekStart > today ? weekStart : today })}>
+                <Plus size={16} /> Add
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
         <div className="strip" role="tablist" aria-label="Days of the week">
           {sum.days.map((d) => {
             const isToday = d === today;
@@ -96,6 +137,8 @@ export function WeekScreen() {
           <span className="small muted">{formatLongDate(selected)}</span>
         </div>
         <DayDetail date={selected} />
+          </>
+        )}
       </div>
 
       {en.workouts ? (

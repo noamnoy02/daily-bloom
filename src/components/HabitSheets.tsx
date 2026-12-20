@@ -2,18 +2,19 @@ import { useState } from 'react';
 import { Trash2, Pause, Play, Archive, ArchiveRestore } from 'lucide-react';
 import { Sheet, Confirm, Stepper, Switch } from './ui';
 import { useStore } from '../lib/store';
-import type { Habit, HabitFrequency, ISODate } from '../lib/types';
-import { WEEKDAY_LETTER, WEEKDAY_SHORT } from '../lib/dates';
+import type { Habit, HabitFrequency, HabitKind, ISODate } from '../lib/types';
+import { WEEKDAY_LETTER, WEEKDAY_SHORT, todayISO } from '../lib/dates';
 import { habitLogOn } from '../lib/selectors';
 import { permissionState, requestPermission } from '../lib/notify';
 
-export const ICONS = ['📖', '🧴', '🧹', '🎨', '🧘', '🚶', '🎹', '✍️', '🌙', '🪴', '🎧', '💊'];
+export const ICONS = ['📖', '🧴', '🧹', '🎨', '🧘', '🚶', '🎹', '✍️', '🌙', '🪴', '🎧', '💊', '💧', '🥗', '🍬', '📵', '🚭', '☕'];
 
 export interface HabitSuggestion {
   name: string;
   icon: string;
   frequency: HabitFrequency;
   quantity?: { target: number; unit: string };
+  kind?: HabitKind;
 }
 
 export const SUGGESTIONS: HabitSuggestion[] = [
@@ -21,6 +22,9 @@ export const SUGGESTIONS: HabitSuggestion[] = [
   { name: 'Evening skincare', icon: '🧴', frequency: { type: 'days', days: [0, 2, 4] } },
   { name: 'Tidy my room', icon: '🧹', frequency: { type: 'weekly', timesPerWeek: 2 } },
   { name: 'Practice a hobby', icon: '🎨', frequency: { type: 'weekly', timesPerWeek: 2 } },
+  { name: 'Supplements', icon: '💊', frequency: { type: 'days', days: [0, 1, 2, 3, 4, 5, 6] } },
+  { name: 'Sugar-free', icon: '🍬', frequency: { type: 'days', days: [0, 1, 2, 3, 4, 5, 6] }, kind: 'avoid' },
+  { name: 'No scrolling at night', icon: '📵', frequency: { type: 'days', days: [0, 1, 2, 3, 4, 5, 6] }, kind: 'avoid' },
 ];
 
 export function frequencyText(f: HabitFrequency): string {
@@ -41,6 +45,8 @@ export function HabitSheet({ habitId, suggestion, onClose }: { habitId?: string;
   const seed = existing || suggestion;
 
   const [name, setName] = useState(seed?.name || '');
+  const [kind, setKind] = useState<HabitKind>(seed?.kind || 'do');
+  const [startDate, setStartDate] = useState(existing?.startDate || todayISO());
   const [icon, setIcon] = useState<string>(seed?.icon || '');
   const [freqType, setFreqType] = useState<'days' | 'weekly'>(seed?.frequency.type || 'days');
   const [days, setDays] = useState<number[]>(seed?.frequency.type === 'days' ? seed.frequency.days : [1, 3, 5]);
@@ -52,12 +58,27 @@ export function HabitSheet({ habitId, suggestion, onClose }: { habitId?: string;
   const [reminderTime, setReminderTime] = useState(existing?.reminderTime || '20:00');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const canSave = name.trim().length > 0 && (freqType === 'weekly' ? times > 0 : days.length > 0);
+  const canSave = name.trim().length > 0 && (kind === 'avoid' || (freqType === 'weekly' ? times > 0 : days.length > 0));
 
   function save() {
     if (!canSave) return;
     const frequency: HabitFrequency = freqType === 'weekly' ? { type: 'weekly', timesPerWeek: times } : { type: 'days', days: [...days].sort() };
     const target = parseFloat(qtyTarget);
+    if (kind === 'avoid') {
+      upsertHabit({
+        id: existing?.id,
+        name: name.trim(),
+        icon: icon || undefined,
+        frequency: { type: 'days', days: [0, 1, 2, 3, 4, 5, 6] },
+        kind: 'avoid',
+        startDate,
+        slips: existing?.slips,
+        status: existing?.status,
+      });
+      toast(existing ? 'Habit updated' : `Counting days: ${name.trim()}`);
+      onClose();
+      return;
+    }
     upsertHabit({
       id: existing?.id,
       name: name.trim(),
@@ -66,6 +87,7 @@ export function HabitSheet({ habitId, suggestion, onClose }: { habitId?: string;
       quantity: hasQty && Number.isFinite(target) && target > 0 ? { target, unit: qtyUnit.trim() || 'times' } : undefined,
       reminderTime: hasReminder ? reminderTime : undefined,
       status: existing?.status,
+      kind: 'do',
     });
     toast(existing ? 'Habit updated' : `Added ${name.trim()}`);
     onClose();
@@ -75,7 +97,15 @@ export function HabitSheet({ habitId, suggestion, onClose }: { habitId?: string;
     <Sheet title={existing ? 'Edit habit' : 'New habit'} onClose={onClose}>
       <div className="field">
         <label htmlFor="habit-name">Name</label>
-        <input id="habit-name" className="input" placeholder="Read before bed" value={name} onChange={(e) => setName(e.target.value)} autoFocus={!existing && !suggestion} />
+        <input id="habit-name" className="input" placeholder={kind === 'avoid' ? 'Sugar-free' : 'Read before bed'} value={name} onChange={(e) => setName(e.target.value)} autoFocus={!existing && !suggestion} />
+      </div>
+      <div className="row" role="group" aria-label="Habit type">
+        <button type="button" className="chip grow" style={{ justifyContent: 'center' }} aria-pressed={kind === 'do'} onClick={() => setKind('do')}>
+          Build a habit
+        </button>
+        <button type="button" className="chip grow" style={{ justifyContent: 'center' }} aria-pressed={kind === 'avoid'} onClick={() => setKind('avoid')}>
+          Quit or cut back
+        </button>
       </div>
       <div className="field">
         <span className="label">Icon (optional)</span>
@@ -87,6 +117,14 @@ export function HabitSheet({ habitId, suggestion, onClose }: { habitId?: string;
           ))}
         </div>
       </div>
+      {kind === 'avoid' ? (
+        <div className="field">
+          <label htmlFor="habit-start">Counting clean days since</label>
+          <input id="habit-start" type="date" className="input" value={startDate} max={todayISO()} onChange={(e) => e.target.value && setStartDate(e.target.value)} />
+          <span className="tiny muted">Each day counts automatically. If you slip, tap "I slipped" and the count starts again tomorrow.</span>
+        </div>
+      ) : (
+        <>
       <div className="field">
         <span className="label">How often</span>
         <div className="row">
@@ -159,6 +197,8 @@ export function HabitSheet({ habitId, suggestion, onClose }: { habitId?: string;
           <input id="habit-rem-time" type="time" className="input" value={reminderTime} onChange={(e) => setReminderTime(e.target.value)} />
         </div>
       ) : null}
+        </>
+      )}
       <div className="sheet-actions">
         <button className="btn btn-primary" disabled={!canSave} onClick={save}>
           {existing ? 'Save changes' : 'Add habit'}

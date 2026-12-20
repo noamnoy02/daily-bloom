@@ -5,6 +5,9 @@ import { useStore } from '../lib/store';
 import type { MealLabel } from '../lib/types';
 import { uid } from '../lib/types';
 import { savePhoto, shrinkImage } from '../lib/persist';
+import { FoodPicker } from './FoodPicker';
+import { mealTotals } from '../lib/food';
+import type { FoodItem } from '../lib/types';
 import { formatTime, fromDateTimeLocal, toDateTimeLocal, relativeDay, toISODate, formatLongDate } from '../lib/dates';
 import { mealDays, mealsForDay } from '../lib/selectors';
 import { useToday } from '../lib/hooks';
@@ -33,13 +36,16 @@ export function MealSheet({ mealId, initialAt, onClose }: { mealId?: string; ini
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [foods, setFoods] = useState<FoodItem[]>(existing?.foods || []);
+  const [kcalStr, setKcalStr] = useState(existing?.manualKcal ? String(existing.manualKcal) : '');
+  const totals = mealTotals({ foods, manualKcal: undefined });
 
   const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
   useEffect(() => () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
   }, [previewUrl]);
 
-  const canSave = description.trim().length > 0 || !!file || (!!existing?.photoId && !removePhoto);
+  const canSave = description.trim().length > 0 || foods.length > 0 || !!file || (!!existing?.photoId && !removePhoto);
 
   async function save() {
     if (!canSave || saving) return;
@@ -54,10 +60,12 @@ export function MealSheet({ mealId, initialAt, onClose }: { mealId?: string; ini
       }
       upsertMeal({
         id: existing?.id,
-        description: description.trim(),
+        description: description.trim() || foods.map((f) => f.name).join(', '),
         label,
         at: fromDateTimeLocal(atStr),
         photoId,
+        foods: foods.length ? foods : undefined,
+        manualKcal: !foods.length && parseInt(kcalStr, 10) > 0 ? parseInt(kcalStr, 10) : undefined,
       });
       toast(existing ? 'Meal updated' : 'Meal logged');
       onClose();
@@ -97,6 +105,25 @@ export function MealSheet({ mealId, initialAt, onClose }: { mealId?: string; ini
       <div className="field">
         <label htmlFor="meal-at">When</label>
         <input id="meal-at" type="datetime-local" className="input" value={atStr} onChange={(e) => setAtStr(e.target.value)} />
+      </div>
+      <div className="field">
+        <span className="label row-between">
+          <span>Foods and calories (optional)</span>
+          {totals ? (
+            <span className="tabular" style={{ color: 'var(--plum)' }}>
+              {totals.kcal} kcal · {totals.protein} g protein
+            </span>
+          ) : null}
+        </span>
+        <FoodPicker value={foods} onChange={setFoods} />
+        {!foods.length ? (
+          <div className="row" style={{ gap: 8 }}>
+            <label htmlFor="meal-kcal" className="small muted" style={{ flex: '0 0 auto' }}>
+              Or just calories
+            </label>
+            <input id="meal-kcal" className="input" style={{ maxWidth: 140 }} type="number" inputMode="numeric" min={0} placeholder="kcal" value={kcalStr} onChange={(e) => setKcalStr(e.target.value)} />
+          </div>
+        ) : null}
       </div>
       <div className="field">
         <span className="label">Photo (optional)</span>
@@ -162,7 +189,7 @@ export function MealSheet({ mealId, initialAt, onClose }: { mealId?: string; ini
   );
 }
 
-export function MealRow({ meal, onClick }: { meal: { id: string; at: number; description: string; label?: MealLabel; photoId?: string }; onClick: () => void }) {
+export function MealRow({ meal, onClick }: { meal: { id: string; at: number; description: string; label?: MealLabel; photoId?: string; foods?: FoodItem[]; manualKcal?: number }; onClick: () => void }) {
   return (
     <button className="entry" onClick={onClick}>
       <span className="entry-time">{formatTime(meal.at)}</span>
@@ -170,6 +197,7 @@ export function MealRow({ meal, onClick }: { meal: { id: string; at: number; des
         {meal.label ? <span className="tiny eyebrow" style={{ letterSpacing: '0.06em' }}>{labelText(meal.label)}</span> : null}
         <span className={meal.description ? 'ellipsis' : 'faint'}>{meal.description || 'Photo only'}</span>
       </span>
+      {mealTotals(meal) ? <span className="small muted tabular">{mealTotals(meal)!.kcal} kcal</span> : null}
       {meal.photoId ? <Photo id={meal.photoId} /> : null}
     </button>
   );

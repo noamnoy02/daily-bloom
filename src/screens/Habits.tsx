@@ -18,8 +18,8 @@ export function HabitsScreen() {
   const suggestions = SUGGESTIONS.filter((s) => !used.has(s.name.toLowerCase()));
 
   return (
-    <div className="screen">
-      <header className="screen-head">
+    <div className="screen masonry">
+      <header className="screen-head span-all">
         <div>
           <span className="eyebrow">Little routines</span>
           <h1>Habits</h1>
@@ -43,7 +43,7 @@ export function HabitsScreen() {
               <HabitRow key={h.id} habit={h} date={today} showFrequency onOpen={() => openSheet({ kind: 'habit', habitId: h.id })} />
             ))}
           </div>
-          <p className="tiny muted">Tap the circle to check off today. Tap the name to edit, pause or archive.</p>
+          <p className="tiny muted">Tap the circle or the plus to log today. Hold the plus to count faster. Tap a name to edit, pause or archive.</p>
         </section>
       )}
 

@@ -32,6 +32,7 @@ function merge(saved: Partial<AppData> | null | undefined): AppData {
     ...base,
     ...saved,
     habits: (saved.habits || []).map((h) => ({ ...h, status: h.status || 'active' })),
+    google: { ...base.google, ...(saved.google || {}) },
     settings: {
       ...base.settings,
       ...(saved.settings || {}),

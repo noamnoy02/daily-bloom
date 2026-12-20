@@ -61,7 +61,7 @@ export function scheduledForDay(data: AppData, day: ISODate): DueReminder[] {
   }
   if (data.settings.enabled.habits) {
     for (const h of habitsDueOn(data, day)) {
-      if (!h.reminderTime || habitDoneOn(data, h.id, day)) continue;
+      if (h.kind === 'avoid' || !h.reminderTime || habitDoneOn(data, h.id, day)) continue;
       out.push({
         key: `habit:${h.id}:${day}`,
         at: combine(day, h.reminderTime),

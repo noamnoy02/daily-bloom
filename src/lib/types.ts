@@ -17,6 +17,8 @@ export interface Settings {
   weekStartsOn: number; // 0 = Sunday
   waterReminder: WaterReminder;
   defaultWorkoutGoal: number;
+  kcalGoal?: number;
+  proteinGoal?: number;
 }
 
 export interface WaterEntry {
@@ -27,12 +29,26 @@ export interface WaterEntry {
 
 export type MealLabel = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
+export interface FoodItem {
+  name: string;
+  brand?: string;
+  code?: string; // barcode, when it came from Open Food Facts
+  grams: number;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
 export interface MealEntry {
   id: string;
   at: number;
   label?: MealLabel;
   description: string;
   photoId?: string;
+  foods?: FoodItem[];
+  /** Calories typed in by hand, used when no foods are attached. */
+  manualKcal?: number;
 }
 
 export interface WorkoutPlan {
@@ -65,6 +81,9 @@ export type HabitFrequency =
 
 export type HabitStatus = 'active' | 'paused' | 'archived';
 
+/** 'do' habits are checked off; 'avoid' habits count clean days (sugar-free, no smoking). */
+export type HabitKind = 'do' | 'avoid';
+
 export interface Habit {
   id: string;
   name: string;
@@ -74,6 +93,63 @@ export interface Habit {
   reminderTime?: HHMM;
   status: HabitStatus;
   createdAt: number;
+  kind?: HabitKind;
+  /** For 'avoid' habits: the first clean day. */
+  startDate?: ISODate;
+  /** For 'avoid' habits: days the habit was broken. */
+  slips?: ISODate[];
+}
+
+export type LifeArea = 'body' | 'food' | 'sleep' | 'mind' | 'money' | 'work' | 'people' | 'growth';
+
+export interface Goal {
+  id: string;
+  title: string;
+  area: LifeArea;
+  year: number;
+  habitId?: string;
+  done?: boolean;
+  doneAt?: number;
+  createdAt: number;
+}
+
+export interface CalEvent {
+  id: string;
+  title: string;
+  date: ISODate; // first occurrence
+  start?: HHMM;
+  end?: HHMM;
+  repeatDays?: number[]; // weekdays 0-6; repeats weekly from `date`
+  repeatUntil?: ISODate;
+  createdAt: number;
+}
+
+export interface ExternalEvent {
+  id: string;
+  calendarId: string;
+  calendarName: string;
+  title: string;
+  date: ISODate;
+  start?: HHMM;
+  end?: HHMM;
+  allDay: boolean;
+  link?: string;
+  color?: string;
+}
+
+export interface GoogleCalendarInfo {
+  id: string;
+  name: string;
+  color?: string;
+  selected: boolean;
+}
+
+export interface GoogleSync {
+  clientId?: string;
+  calendars: GoogleCalendarInfo[];
+  events: ExternalEvent[];
+  lastSync?: number;
+  connected?: boolean;
 }
 
 export interface HabitLog {
@@ -95,6 +171,10 @@ export interface AppData {
   habits: Habit[];
   habitLogs: HabitLog[];
   firedReminders: Record<string, number>;
+  goals: Goal[];
+  lifeWheel: Record<string, Partial<Record<LifeArea, number>>>; // keyed by year
+  events: CalEvent[];
+  google: GoogleSync;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -118,6 +198,10 @@ export function emptyData(): AppData {
     habits: [],
     habitLogs: [],
     firedReminders: {},
+    goals: [],
+    lifeWheel: {},
+    events: [],
+    google: { calendars: [], events: [] },
   };
 }
 
