@@ -41,6 +41,36 @@ function merge(saved: Partial<AppData> | null | undefined): AppData {
   };
 }
 
+export interface BackupSummary {
+  drinks: number;
+  meals: number;
+  workouts: number;
+  habits: number;
+}
+
+/** Parse a backup file's text. Returns normalized data plus counts, or an error message. */
+export function parseBackup(text: string): { data: AppData; summary: BackupSummary } | { error: string } {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return { error: 'That file is not a Daily Bloom backup. Choose the .json file you downloaded from Settings.' };
+  }
+  const o = raw as Partial<AppData> | null;
+  const arraysOk = (['water', 'meals', 'sessions', 'habits', 'habitLogs', 'plans'] as const).every(
+    (k) => o?.[k] === undefined || Array.isArray(o[k]),
+  );
+  if (!o || typeof o !== 'object' || typeof o.settings !== 'object' || !arraysOk) {
+    return { error: 'That file is not a Daily Bloom backup. Choose the .json file you downloaded from Settings.' };
+  }
+  const data = merge(o);
+  data.settings.setupDone = true;
+  return {
+    data,
+    summary: { drinks: data.water.length, meals: data.meals.length, workouts: data.sessions.length, habits: data.habits.length },
+  };
+}
+
 export async function loadData(): Promise<AppData> {
   const { dataStore } = stores();
   if (dataStore) {

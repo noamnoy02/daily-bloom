@@ -160,11 +160,17 @@ export function Toasts() {
 /** Loads a stored photo and renders it as a thumbnail. */
 export function Photo({ id, className, alt }: { id: string; className?: string; alt?: string }) {
   const [url, setUrl] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
   useEffect(() => {
     let objectUrl: string | null = null;
     let cancelled = false;
+    setMissing(false);
     loadPhoto(id).then((blob) => {
-      if (cancelled || !blob) return;
+      if (cancelled) return;
+      if (!blob) {
+        setMissing(true);
+        return;
+      }
       objectUrl = URL.createObjectURL(blob);
       setUrl(objectUrl);
     });
@@ -173,6 +179,7 @@ export function Photo({ id, className, alt }: { id: string; className?: string; 
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [id]);
+  if (missing) return null;
   if (!url) return <div className={className || 'thumb'} aria-hidden="true" />;
   return <img src={url} className={className || 'thumb'} alt={alt || 'Meal photo'} />;
 }

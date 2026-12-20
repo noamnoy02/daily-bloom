@@ -15,6 +15,7 @@ import { emptyData, uid } from './types';
 import { loadData, saveData, deletePhoto, clearAll } from './persist';
 import { todayISO, toISODate } from './dates';
 import { pruneFired } from './reminders';
+import { pushSheetEntry, popSheetEntries } from './backNav';
 
 export type Tab = 'today' | 'week' | 'habits';
 
@@ -130,10 +131,23 @@ export const useStore = create<State>((set, get) => {
     weekCursor: todayISO(),
     selectedDay: todayISO(),
 
-    setTab: (tab) => set({ tab, sheets: [] }),
-    openSheet: (s) => set({ sheets: [...get().sheets, s] }),
-    closeSheet: () => set({ sheets: get().sheets.slice(0, -1) }),
-    closeAllSheets: () => set({ sheets: [] }),
+    setTab: (tab) => {
+      popSheetEntries(get().sheets.length);
+      set({ tab, sheets: [] });
+    },
+    openSheet: (s) => {
+      pushSheetEntry();
+      set({ sheets: [...get().sheets, s] });
+    },
+    closeSheet: () => {
+      if (!get().sheets.length) return;
+      popSheetEntries(1);
+      set({ sheets: get().sheets.slice(0, -1) });
+    },
+    closeAllSheets: () => {
+      popSheetEntries(get().sheets.length);
+      set({ sheets: [] });
+    },
     toast: (text, actionLabel, onAction) => {
       const id = uid();
       set({ toasts: [...get().toasts.slice(-1), { id, text, actionLabel, onAction }] });
@@ -265,6 +279,7 @@ export const useStore = create<State>((set, get) => {
 
     resetAll: async () => {
       if (saveTimer) clearTimeout(saveTimer);
+      popSheetEntries(get().sheets.length);
       await clearAll();
       const fresh = emptyData();
       set({ data: fresh, sheets: [], tab: 'today' });

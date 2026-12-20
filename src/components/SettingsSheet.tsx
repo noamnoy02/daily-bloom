@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellOff, Download, Copy, Trash2 } from 'lucide-react';
+import { Bell, BellOff, Download, Copy, Trash2, Upload } from 'lucide-react';
 import { Sheet, Switch, Stepper, Confirm } from './ui';
 import { useStore } from '../lib/store';
 import type { Area } from '../lib/types';
 import { WEEKDAY_LONG, formatTime, relativeDay, toISODate } from '../lib/dates';
 import { nextWaterReminder } from '../lib/reminders';
 import { notificationSupport, permissionState, requestPermission, type PermissionState } from '../lib/notify';
-import { storageMode } from '../lib/persist';
+import { storageMode, parseBackup, type BackupSummary } from '../lib/persist';
+import type { AppData } from '../lib/types';
 import { useNow, useToday } from '../lib/hooks';
 
 const AREAS: { key: Area; label: string; hint: string }[] = [
@@ -31,6 +32,8 @@ function permissionLabel(p: PermissionState): string {
   }
 }
 
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const data = useStore((s) => s.data);
   const updateSettings = useStore((s) => s.updateSettings);
@@ -44,6 +47,18 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const [perm, setPerm] = useState<PermissionState>(permissionState());
   const [goalStr, setGoalStr] = useState(String(st.waterGoalMl));
   const [confirmReset, setConfirmReset] = useState(false);
+  const [pendingRestore, setPendingRestore] = useState<{ data: AppData; summary: BackupSummary } | null>(null);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const importData = useStore((s) => s.importData);
+
+  async function pickBackup(file: File | undefined) {
+    setRestoreError(null);
+    setPendingRestore(null);
+    if (!file) return;
+    const result = parseBackup(await file.text());
+    if ('error' in result) setRestoreError(result.error);
+    else setPendingRestore(result);
+  }
   useEffect(() => setGoalStr(String(st.waterGoalMl)), [st.waterGoalMl]);
 
   const next = nextWaterReminder(data, now);
@@ -278,7 +293,37 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
           <button className="btn btn-outline btn-sm" onClick={copyData}>
             <Copy size={16} /> Copy as text
           </button>
+          <label className="btn btn-outline btn-sm" htmlFor="restore-file" style={{ cursor: 'pointer' }}>
+            <Upload size={16} /> Restore from backup
+          </label>
+          <input
+            id="restore-file"
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(e) => {
+              void pickBackup(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
         </div>
+        {restoreError ? (
+          <p className="small" style={{ color: 'var(--warn)' }}>
+            {restoreError}
+          </p>
+        ) : null}
+        {pendingRestore ? (
+          <Confirm
+            text={`Replace everything on this device with this backup? It has ${count(pendingRestore.summary.drinks, 'drink')}, ${count(pendingRestore.summary.meals, 'meal')}, ${count(pendingRestore.summary.workouts, 'workout')} and ${count(pendingRestore.summary.habits, 'habit')}. Meal photos are not part of backups.`}
+            confirmLabel="Restore"
+            onCancel={() => setPendingRestore(null)}
+            onConfirm={() => {
+              importData(pendingRestore.data);
+              setPendingRestore(null);
+              toast('Backup restored');
+            }}
+          />
+        ) : null}
         {confirmReset ? (
           <Confirm
             text="Delete every entry, plan, habit and setting on this device? This cannot be undone."

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Sun, CalendarDays, Sparkles } from 'lucide-react';
 import { useStore, hydrate, type Tab } from './lib/store';
 import { dueNow } from './lib/reminders';
+import { onBackPressed } from './lib/backNav';
 import { showSystemNotification } from './lib/notify';
 import { TodayScreen } from './screens/Today';
 import { WeekScreen } from './screens/Week';
@@ -121,6 +122,10 @@ export default function App() {
   useEffect(() => {
     void hydrate();
   }, []);
+  useEffect(
+    () => onBackPressed(() => useStore.setState((s) => ({ sheets: s.sheets.slice(0, -1) }))),
+    [],
+  );
   useReminders();
   useEffect(() => {
     document.body.style.overflow = sheetsOpen ? 'hidden' : '';
